@@ -27,6 +27,6 @@ test('#130 successful storage can acknowledge and clear the pasted source', () =
 test('#130 the import action consumes the return receipt instead of unconditional success', async () => {
   const source = await readFile(new URL('../web/app.js', import.meta.url), 'utf8');
   assert.match(source, /return \{ entry, saved \};/);
-  assert.match(source, /const \{ saved \} = recordHistory\(page\.loadReadingText\.value\)/);
+  assert.match(source, /const \{ saved \} = recordHistory\(page\.loadReadingText\.value, null, \{ reveal: true \}\)/);
   assert.match(source, /if \(outcome\.clearInput\) page\.loadReadingText\.value=''/);
 });

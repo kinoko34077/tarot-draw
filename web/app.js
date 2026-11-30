@@ -1885,7 +1885,7 @@ function copySnapshot(controller) {
     primaryPile:s.primaryPiles.join(' → '), parallelPile:s.parallelPiles.join(' → ')
   });
 }
-function recordHistory(raw, deck = null) {
+function recordHistory(raw, deck = null, { reveal = false } = {}) {
   const entry = makeHistoryEntry(raw, {
     id: `h${Date.now().toString(36)}-${++nextHistoryId}`,
     savedAt: new Date().toISOString(), deck
@@ -1894,6 +1894,7 @@ function recordHistory(raw, deck = null) {
   if (storedHistory.length > HISTORY_LIMIT) storedHistory.length = HISTORY_LIMIT;
   let saved = false;
   try { saved = saveHistoryRecords(window.localStorage, storedHistory); } catch {}
+  if (reveal) page.historyDisclosure.open = true;
   renderStoredHistory(entry.id);
   page.historyStatus.textContent = saved
     ? 'このブラウザに保存しました。' : '履歴を画面に追加しましたがブラウザ保存に失敗しました。コピーして保管してください。';
@@ -1921,7 +1922,7 @@ function renderStoredHistory(openId = null) {
   page.savedHistory.replaceChildren();
   page.savedHistory.classList.toggle('hidden', storedHistory.length === 0);
   page.historyDisclosureSummary.textContent=`保存履歴（${storedHistory.length}件）`;
-  if(!storedHistory.length){return;}
+  if (!storedHistory.length || !page.loadReadingDialog.open || !page.historyDisclosure.open) return;
   for(const record of storedHistory){
     const details=document.createElement('details');details.className='saved-history-item';
     if (record.id===openId) details.open=true;
@@ -1984,11 +1985,17 @@ page.loadReadingClose.addEventListener('click',closeLoadDialog);
 page.loadReadingDialog.addEventListener('click',e=> {
   if(e.target===page.loadReadingDialog)closeLoadDialog();
 });
-page.loadReadingDialog.addEventListener('close',()=>page.loadReadingButton.focus({preventScroll:true}));
+page.historyDisclosure.addEventListener('toggle',()=> {
+  // The import path renders synchronously after opening; do not rebuild it.
+  if (!page.historyDisclosure.open || !page.savedHistory.childElementCount) renderStoredHistory();
+});
+page.loadReadingDialog.addEventListener('close',()=> {
+  if (!page.loadReadingDialog.open) renderStoredHistory();
+  page.loadReadingButton.focus({preventScroll:true});
+});
 page.importReadingButton.addEventListener('click',()=> {
   try {
-    const { saved } = recordHistory(page.loadReadingText.value);
-    page.historyDisclosure.open = true;
+    const { saved } = recordHistory(page.loadReadingText.value, null, { reveal: true });
     const outcome = historyImportOutcome(saved);
     page.loadReadingFeedback.textContent=outcome.message;
     // Do not discard the only source when localStorage rejects the write.
