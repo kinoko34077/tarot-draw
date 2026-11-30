@@ -233,7 +233,9 @@ try {
         q('#loadReadingText').value=copied;
         q('#importReadingButton').click();
         const stored=JSON.parse(localStorage.getItem('tarot-draw.history.v1')||'[]');
-        const two=stored.length===2&&stored[0].question==='履歴の質問';
+        const two=stored.length===2&&stored[0].raw===copied.trim()&&
+          q('#savedHistory .saved-history-question')?.textContent==='Q. 履歴の質問'&&
+          Object.keys(stored[0]).sort().join(',')==='deck,id,raw,savedAt';
         const inert=q('#savedHistory .history-result-table')?.querySelector('td')?.textContent.length>0;
         const readonly=!!q('#savedHistory textarea[readonly]');
         const historyOpenedOnImport=q('#historyDisclosure').open;
