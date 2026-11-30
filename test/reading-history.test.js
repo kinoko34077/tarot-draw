@@ -91,3 +91,31 @@ test('single/bulk deletion is durable or leaves records intact on storage failur
   assert.deepEqual(records,[]);
   assert.deepEqual(safeHistoryRecords(storage),[]);
 });
+
+test('history persists only original source and non-derived metadata, preserving old records and quota behavior',()=>{
+  const records=Array.from({length:41},(_,i)=>makeHistoryEntry(sample(),{
+    id:'h'+i,savedAt:'2026-10-15T13:00:00.000Z',
+    deck:{deckId:'A',majorOnly:false,includeTitle:true,includeSecondary:true}
+  }));
+  // Old writer stored the parsed display fields alongside the source.
+  const legacy=JSON.stringify(records.slice(0,40));
+  let value=legacy;
+  const storage={
+    getItem:()=>value,
+    setItem:(_key,next)=>{
+      if(next.length>=legacy.length) throw Error('quota');
+      value=next;
+    }
+  };
+  const recovered=safeHistoryRecords(storage);
+  assert.deepEqual(recovered,records.slice(0,40));
+  assert.equal(saveHistoryRecords(storage,records),true);
+  assert.ok(value.length<legacy.length);
+  const snapshots=JSON.parse(value);
+  assert.equal(snapshots.length,40);
+  assert.deepEqual(snapshots[0],{
+    id:records[0].id,savedAt:records[0].savedAt,
+    raw:records[0].raw,deck:records[0].deck
+  });
+  assert.deepEqual(safeHistoryRecords(storage),recovered);
+});

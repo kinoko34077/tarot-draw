@@ -124,7 +124,10 @@ export function makeHistoryEntry(input, { id, savedAt, deck = null }) {
 export function saveHistoryRecords(storage, records) {
   if (!storage) return false;
   try {
-    storage.setItem(HISTORY_KEY, JSON.stringify(records.slice(0,HISTORY_LIMIT)));
+    // Persist the original Markdown and non-derived metadata only.
+    // safeHistoryRecords reconstructs all display fields on every load.
+    const snapshots = records.slice(0,HISTORY_LIMIT).map(({id, savedAt, raw, deck}) => ({id, savedAt, raw, deck}));
+    storage.setItem(HISTORY_KEY, JSON.stringify(snapshots));
     return true;
   } catch { return false; }
 }
