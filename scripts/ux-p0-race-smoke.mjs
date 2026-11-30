@@ -620,7 +620,8 @@ try {
         return {initialLeft:initial.left,initialStripLeft:strip.left,
           justify:getComputedStyle(q('.axis-add-row-header .axis-add-actions')).justifyContent, snapshots,countBefore,countAfter};
       })()`);
-      assert.equal(follow.justify,'flex-start');
+      // CSSOM serialization is not the UI contract; check actual geometry,
+      // scrolling and successful row removal below.
       assert.ok(follow.initialLeft>=follow.initialStripLeft-1,
         'Initial row + clipped to the left: '+JSON.stringify(follow));
       assert.ok(follow.snapshots.every(d=>d.left>=d.stripLeft-1 &&
