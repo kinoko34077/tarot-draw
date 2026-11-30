@@ -225,11 +225,12 @@ try {
         for(let i=0;i<40&&!__p0.copiedText;i++)await wait(20);
         const copied=__p0.copiedText, beforeSessions=__p0.sessions;
         const savedBefore=JSON.parse(localStorage.getItem('tarot-draw.history.v1')||'[]');
+        const hiddenBefore=q('#savedHistory').childElementCount===0;
         q('#loadReadingButton').click();
         const dialogOpened=q('#loadReadingDialog').open;
         const historyInitiallyCollapsed=!q('#historyDisclosure').open &&
           !q('#savedHistory').closest('main') &&
-          !q('#savedHistory').getClientRects().length;
+          !q('#savedHistory').getClientRects().length && q('#savedHistory').childElementCount===0;
         q('#loadReadingText').value=copied;
         q('#importReadingButton').click();
         const stored=JSON.parse(localStorage.getItem('tarot-draw.history.v1')||'[]');
@@ -244,18 +245,28 @@ try {
         const next=document.querySelectorAll('.reading-workbench');
         const reused=next.length===2&&next[1].querySelector('.question-input').value==='履歴の質問'&&
           next[1].querySelector('.reading-status').textContent==='問いと配置を編集';
-        return {completed,savedBefore:savedBefore.length,dialogOpened,historyInitiallyCollapsed,
+        return {completed,savedBefore:savedBefore.length,hiddenBefore,dialogOpened,historyInitiallyCollapsed,
           historyOpenedOnImport,two,inert,readonly,noRemote,reused,
           savedCount:stored.length,headerFits:q('.history-toolbar').scrollWidth<=q('.history-toolbar').clientWidth+1};
       })()`);
       assert.equal(first.completed,true);
       assert.equal(first.savedBefore,1,'Completed reading should auto-save locally');
-      assert.ok(first.dialogOpened&&first.historyInitiallyCollapsed&&first.historyOpenedOnImport&&
+      assert.ok(first.hiddenBefore&&first.dialogOpened&&first.historyInitiallyCollapsed&&first.historyOpenedOnImport&&
         first.two&&first.inert&&first.readonly&&first.noRemote&&first.reused,JSON.stringify(first));
       assert.equal(first.headerFits,true);
       // Full navigation must restore only inert text history; it must not restore
       // a previously shuffled session or trigger an implicit new draw.
       await cdp.call('Page.navigate',{url:base+'?p5=reload-'+width});
+      await waitFor("document.querySelector('#historyDisclosureSummary')?.textContent==='保存履歴（2件）' && document.querySelectorAll('.reading-workbench').length===1");
+      const quiet=await evalInPage(`(() => {
+        const q=s=>document.querySelector(s);
+        const quiet=!q('#historyDisclosure').open && !q('#savedHistory').closest('main') &&
+          q('#savedHistory').childElementCount===0;
+        q('#loadReadingButton').click();
+        q('#historyDisclosureSummary').click();
+        return quiet;
+      })()`);
+      assert.equal(quiet,true,'Reload must not build hidden history');
       await waitFor("document.querySelectorAll('#savedHistory .saved-history-item').length===2");
       const after=await evalInPage(`({
         records:JSON.parse(localStorage.getItem('tarot-draw.history.v1')).length,
@@ -263,10 +274,16 @@ try {
         fresh:document.querySelectorAll('.reading-workbench').length===1 &&
           document.querySelector('.reading-status').textContent==='問いと配置を編集',
         copiedText:document.querySelector('#savedHistory textarea[readonly]')?.value.includes('履歴の質問'),
-        archiveQuiet:document.querySelector('#historyDisclosure')?.open===false &&
+        archiveOpened:document.querySelector('#historyDisclosure')?.open===true &&
           !document.querySelector('#savedHistory').closest('main')
       })`);
-      assert.deepEqual(after,{records:2,savedTables:2,fresh:true,copiedText:true,archiveQuiet:true});
+      assert.deepEqual(after,{records:2,savedTables:2,fresh:true,copiedText:true,archiveOpened:true});
+      await evalInPage("document.querySelector('#historyDisclosureSummary').click()");
+      await waitFor("document.querySelector('#savedHistory').childElementCount===0");
+      await evalInPage("document.querySelector('#historyDisclosureSummary').click()");
+      await waitFor("document.querySelectorAll('#savedHistory .saved-history-item').length===2");
+      await evalInPage("document.querySelector('#loadReadingClose').click()");
+      await waitFor("document.querySelector('#savedHistory').childElementCount===0");
       report('UX124-LOCAL-HISTORY-IMPORT',{status:'PASS',width,...first,after});
     }
 
@@ -293,6 +310,9 @@ try {
     })()`);
     assert.equal(seeded.saved,1,'Seed one real completed draw');
     await cdp.call('Page.navigate',{url:base+'?p126=cache-recovery'});
+    await waitFor("document.querySelector('#historyDisclosureSummary')?.textContent==='保存履歴（1件）'");
+    assert.equal(await evalInPage("document.querySelector('#savedHistory').childElementCount"),0);
+    await evalInPage("document.querySelector('#loadReadingButton').click(); document.querySelector('#historyDisclosureSummary').click()");
     await waitFor("document.querySelectorAll('#savedHistory .saved-history-item').length===1");
     const audit126=await evalInPage(`(()=>{
       const q=s=>document.querySelector(s);
@@ -307,8 +327,6 @@ try {
       let failedSingle=false,failedBulk=false,unchanged=false,failedImport=false,sourceKept=false;
       try{
         window.confirm=()=>true;
-        q('#loadReadingButton').click();
-        q('#historyDisclosure').open=true;
         q('#savedHistory .history-item-actions button:nth-child(2)').click();
         failedSingle=q('#historyStatus').textContent.includes('削除できません')&&
           q('#savedHistory .saved-history-item')?.textContent===before;
