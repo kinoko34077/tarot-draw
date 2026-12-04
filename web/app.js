@@ -1930,48 +1930,58 @@ function renderStoredHistory(openId = null) {
     const date=Number.isFinite(Date.parse(record.savedAt)) ? new Date(record.savedAt).toLocaleString('ja-JP') : '';
     summary.textContent=`${date}　${record.question || '（問い未入力）'}`;
     details.append(summary);
-    const question=document.createElement('p');question.className='saved-history-question';
-    question.textContent=`Q. ${record.question || '（未入力）'}`;details.append(question);
-    for(const branch of record.tables??[]){
-      const label=document.createElement('h3');label.textContent=branch.label;details.append(label);
-      const scroller=document.createElement('div');scroller.className='history-table-scroll';
-      scroller.append(drawStoredTable(branch));details.append(scroller);
-    }
-    const actions=document.createElement('div');actions.className='history-item-actions';
-    const reuse=document.createElement('button');reuse.type='button';reuse.className='secondary';reuse.textContent='この質問・配置で新規';
-    reuse.addEventListener('click',()=> {
-      const deck=record.deck ?? chosenSettings;
-      const validDeck={...deck};
-      if (record.rowLabels.length*record.columnLabels.length>deckCardCount(validDeck)) {
-        validDeck.majorOnly=false;validDeck.includeTitle=true;validDeck.includeSecondary=true;
+    // A collapsed item needs only its summary. Build its detail once on demand.
+    let populated = false;
+    function populateDetail() {
+      if (populated) return;
+      populated = true;
+      const question=document.createElement('p');question.className='saved-history-question';
+      question.textContent=`Q. ${record.question || '（未入力）'}`;details.append(question);
+      for(const branch of record.tables??[]){
+        const label=document.createElement('h3');label.textContent=branch.label;details.append(label);
+        const scroller=document.createElement('div');scroller.className='history-table-scroll';
+        scroller.append(drawStoredTable(branch));details.append(scroller);
       }
-      Object.assign(chosenSettings,validDeck);
-      Object.assign(deckSelections[validDeck.deckId],{
-        includeTitle:validDeck.includeTitle,includeSecondary:validDeck.includeSecondary
+      const actions=document.createElement('div');actions.className='history-item-actions';
+      const reuse=document.createElement('button');reuse.type='button';reuse.className='secondary';reuse.textContent='この質問・配置で新規';
+      reuse.addEventListener('click',()=> {
+        const deck=record.deck ?? chosenSettings;
+        const validDeck={...deck};
+        if (record.rowLabels.length*record.columnLabels.length>deckCardCount(validDeck)) {
+          validDeck.majorOnly=false;validDeck.includeTitle=true;validDeck.includeSecondary=true;
+        }
+        Object.assign(chosenSettings,validDeck);
+        Object.assign(deckSelections[validDeck.deckId],{
+          includeTitle:validDeck.includeTitle,includeSecondary:validDeck.includeSecondary
+        });
+        rememberSettings();syncSettingsControls();renderSettingsSummary();
+        closeLoadDialog();
+        appendReading({question:record.question, rowLabels:record.rowLabels,
+          columnLabels:record.columnLabels, inactivePositions:record.inactivePositions,
+          deck:validDeck});
       });
-      rememberSettings();syncSettingsControls();renderSettingsSummary();
-      closeLoadDialog();
-      appendReading({question:record.question, rowLabels:record.rowLabels,
-        columnLabels:record.columnLabels, inactivePositions:record.inactivePositions,
-        deck:validDeck});
+      const original=document.createElement('details');original.className='saved-history-source';
+      const originalSummary=document.createElement('summary');originalSummary.textContent='コピー元の文章';original.append(originalSummary);
+      const text=document.createElement('textarea');text.readOnly=true;text.rows=6;text.value=record.raw;
+      text.setAttribute('aria-label','保存したコピー用Markdown');original.append(text);
+      const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='この履歴を削除';
+      remove.addEventListener('click',()=>{
+        if(!window.confirm('この保存履歴を削除しますか？'))return;
+        let removed=false;
+        try { removed=applyHistoryDeletion(window.localStorage,storedHistory,record.id); } catch {}
+        if (!removed) {
+          page.historyStatus.textContent='ブラウザへの保存が失敗したため履歴を削除できません。ブラウザの保存容量・権限を確認してください。';
+          return;
+        }
+        renderStoredHistory();
+        page.historyStatus.textContent='この保存履歴を削除しました。';
+      });
+      actions.append(reuse,remove);details.append(actions,original);
+    }
+    if (details.open) populateDetail();
+    else details.addEventListener('toggle', () => {
+      if (details.open) populateDetail();
     });
-    const original=document.createElement('details');original.className='saved-history-source';
-    const originalSummary=document.createElement('summary');originalSummary.textContent='コピー元の文章';original.append(originalSummary);
-    const text=document.createElement('textarea');text.readOnly=true;text.rows=6;text.value=record.raw;
-    text.setAttribute('aria-label','保存したコピー用Markdown');original.append(text);
-    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='この履歴を削除';
-    remove.addEventListener('click',()=>{
-      if(!window.confirm('この保存履歴を削除しますか？'))return;
-      let removed=false;
-      try { removed=applyHistoryDeletion(window.localStorage,storedHistory,record.id); } catch {}
-      if (!removed) {
-        page.historyStatus.textContent='ブラウザへの保存が失敗したため履歴を削除できません。ブラウザの保存容量・権限を確認してください。';
-        return;
-      }
-      renderStoredHistory();
-      page.historyStatus.textContent='この保存履歴を削除しました。';
-    });
-    actions.append(reuse,remove);details.append(actions,original);
     page.savedHistory.append(details);
   }
 }
