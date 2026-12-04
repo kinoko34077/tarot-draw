@@ -239,6 +239,9 @@ try {
           Object.keys(stored[0]).sort().join(',')==='deck,id,raw,savedAt';
         const inert=q('#savedHistory .history-result-table')?.querySelector('td')?.textContent.length>0;
         const readonly=!!q('#savedHistory textarea[readonly]');
+        const importedOnly=document.querySelectorAll('#savedHistory .history-result-table').length===1 &&
+          document.querySelectorAll('#savedHistory textarea').length===1 &&
+          document.querySelectorAll('#savedHistory .saved-history-item')[1].childElementCount===1;
         const historyOpenedOnImport=q('#historyDisclosure').open;
         const noRemote=__p0.sessions===beforeSessions;
         q('#savedHistory .saved-history-item .history-item-actions button').click();
@@ -246,13 +249,13 @@ try {
         const reused=next.length===2&&next[1].querySelector('.question-input').value==='履歴の質問'&&
           next[1].querySelector('.reading-status').textContent==='問いと配置を編集';
         return {completed,savedBefore:savedBefore.length,hiddenBefore,dialogOpened,historyInitiallyCollapsed,
-          historyOpenedOnImport,two,inert,readonly,noRemote,reused,
+          historyOpenedOnImport,two,inert,readonly,importedOnly,noRemote,reused,
           savedCount:stored.length,headerFits:q('.history-toolbar').scrollWidth<=q('.history-toolbar').clientWidth+1};
       })()`);
       assert.equal(first.completed,true);
       assert.equal(first.savedBefore,1,'Completed reading should auto-save locally');
       assert.ok(first.hiddenBefore&&first.dialogOpened&&first.historyInitiallyCollapsed&&first.historyOpenedOnImport&&
-        first.two&&first.inert&&first.readonly&&first.noRemote&&first.reused,JSON.stringify(first));
+        first.two&&first.inert&&first.readonly&&first.importedOnly&&first.noRemote&&first.reused,JSON.stringify(first));
       assert.equal(first.headerFits,true);
       // Full navigation must restore only inert text history; it must not restore
       // a previously shuffled session or trigger an implicit new draw.
@@ -268,6 +271,10 @@ try {
       })()`);
       assert.equal(quiet,true,'Reload must not build hidden history');
       await waitFor("document.querySelectorAll('#savedHistory .saved-history-item').length===2");
+      const initialDetailCount=await evalInPage("document.querySelectorAll('#savedHistory .history-result-table, #savedHistory textarea').length");
+      assert.equal(initialDetailCount,0,'Opening the archive must not create collapsed item details');
+      await evalInPage("document.querySelector('#savedHistory .saved-history-item > summary').click()");
+      await waitFor("document.querySelectorAll('#savedHistory .history-result-table').length===1");
       const after=await evalInPage(`({
         records:JSON.parse(localStorage.getItem('tarot-draw.history.v1')).length,
         savedTables:document.querySelectorAll('#savedHistory .history-result-table').length,
@@ -277,11 +284,17 @@ try {
         archiveOpened:document.querySelector('#historyDisclosure')?.open===true &&
           !document.querySelector('#savedHistory').closest('main')
       })`);
-      assert.deepEqual(after,{records:2,savedTables:2,fresh:true,copiedText:true,archiveOpened:true});
+      assert.deepEqual(after,{records:2,savedTables:1,fresh:true,copiedText:true,archiveOpened:true});
+      await evalInPage("document.querySelector('#savedHistory .saved-history-item > summary').click()");
+      await waitFor("!document.querySelector('#savedHistory .saved-history-item').open");
+      await evalInPage("document.querySelector('#savedHistory .saved-history-item > summary').click()");
+      await waitFor("document.querySelector('#savedHistory .saved-history-item').open");
+      assert.equal(await evalInPage("document.querySelectorAll('#savedHistory .history-result-table, #savedHistory textarea').length"),2,'Reopening must not duplicate details');
       await evalInPage("document.querySelector('#historyDisclosureSummary').click()");
       await waitFor("document.querySelector('#savedHistory').childElementCount===0");
       await evalInPage("document.querySelector('#historyDisclosureSummary').click()");
       await waitFor("document.querySelectorAll('#savedHistory .saved-history-item').length===2");
+      assert.equal(await evalInPage("document.querySelectorAll('#savedHistory .history-result-table, #savedHistory textarea').length"),0,'Reopening the archive recreates summaries only');
       await evalInPage("document.querySelector('#loadReadingClose').click()");
       await waitFor("document.querySelector('#savedHistory').childElementCount===0");
       report('UX124-LOCAL-HISTORY-IMPORT',{status:'PASS',width,...first,after});
@@ -314,6 +327,8 @@ try {
     assert.equal(await evalInPage("document.querySelector('#savedHistory').childElementCount"),0);
     await evalInPage("document.querySelector('#loadReadingButton').click(); document.querySelector('#historyDisclosureSummary').click()");
     await waitFor("document.querySelectorAll('#savedHistory .saved-history-item').length===1");
+    await evalInPage("document.querySelector('#savedHistory .saved-history-item > summary').click()");
+    await waitFor("document.querySelectorAll('#savedHistory .history-result-table').length===1");
     const audit126=await evalInPage(`(()=>{
       const q=s=>document.querySelector(s);
       const entries=[...document.querySelectorAll('#savedHistory .saved-history-item')];
