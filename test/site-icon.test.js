@@ -15,6 +15,7 @@ test('Pages deploy builds a self-contained favicon and three deterministic raste
     const html = await readFile(join(outputDir, 'index.html'), 'utf8');
     assert.match(html, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\.\/apple-touch-icon\.png"/);
+    assert.ok(html.includes('<meta property="og:image" content="https://kinoko34077.github.io/tarot-draw/icon-512.png">'));
     const vector = await readFile(join(outputDir, 'favicon.svg'), 'utf8');
     assert.match(vector, /viewBox="0 0 512 512"/);
     assert.match(vector, /<path d="M256 153/);
