@@ -16,6 +16,14 @@ test('Pages deploy builds a self-contained favicon and three deterministic raste
     assert.match(html, /rel="icon" type="image\/svg\+xml" href="\.\/favicon\.svg"/);
     assert.match(html, /rel="apple-touch-icon" sizes="180x180" href="\.\/apple-touch-icon\.png"/);
     assert.ok(html.includes('<meta property="og:image" content="https://kinoko34077.github.io/tarot-draw/icon-512.png">'));
+    assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/);
+    const manifest = JSON.parse(await readFile(join(outputDir, 'manifest.webmanifest'), 'utf8'));
+    assert.equal(manifest.start_url, './index.html');
+    assert.equal(manifest.scope, './');
+    assert.equal(manifest.display, 'browser');
+    assert.deepEqual(manifest.icons.map(i => [i.src, i.sizes]), [
+      ['./favicon.svg', 'any'], ['./icon-192.png', '192x192'], ['./icon-512.png', '512x512']
+    ]);
     const vector = await readFile(join(outputDir, 'favicon.svg'), 'utf8');
     assert.match(vector, /viewBox="0 0 512 512"/);
     assert.match(vector, /<path d="M256 153/);
